@@ -49,7 +49,7 @@ pub fn resolve_source(path: &Path, vision: Option<&Path>) -> Result<ResolvedSour
             vision: vision.map(Path::to_path_buf),
         });
     }
-    if !path.is_dir() || path.join("config.json").exists() && !holds_gguf_weights_only(path)? {
+    if !path.is_dir() || path.join("config.json").exists() {
         return Ok(ResolvedSource::Directory(path.to_path_buf()));
     }
     let (mut text, mut discovered_vision, mut unreadable) = (None, None, None);
@@ -75,23 +75,6 @@ pub fn resolve_source(path: &Path, vision: Option<&Path>) -> Result<ResolvedSour
         (None, Some(error)) => Err(libmir::Error::from(error).into()),
         (None, None) => Ok(ResolvedSource::Directory(path.to_path_buf())),
     }
-}
-
-/// Whether `directory` holds GGUF weights and no `SafeTensors` ones. Such a
-/// directory with a `config.json` is an import an earlier version wrote,
-/// whose files it derived from the GGUF headers then: the model loads from
-/// its GGUF files, derived again, as any GGUF does, never from those files.
-fn holds_gguf_weights_only(directory: &Path) -> Result<bool> {
-    let mut gguf = false;
-    for entry in fs::read_dir(directory)? {
-        let path = entry?.path();
-        match libmir::WeightContainer::of(&path) {
-            Some(libmir::WeightContainer::Gguf) => gguf = true,
-            Some(libmir::WeightContainer::SafeTensors) => return Ok(false),
-            None => {},
-        }
-    }
-    Ok(gguf)
 }
 
 impl Store {

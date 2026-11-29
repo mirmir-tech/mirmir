@@ -142,34 +142,3 @@ fn an_ownerless_variant_and_a_namesake_repository_stay_apart() -> Result<()> {
     fs::remove_dir_all(root)?;
     Ok(())
 }
-
-/// A GGUF import an earlier version wrote, its `config.json` derived then,
-/// loads from its GGUF file, derived again; a `SafeTensors` checkpoint
-/// beside a GGUF file stays a checkpoint directory.
-#[test]
-fn an_earlier_gguf_import_resolves_to_its_gguf_file() -> Result<()> {
-    let unique = NEXT_STORE.fetch_add(1, Ordering::Relaxed);
-    let root =
-        std::env::temp_dir().join(format!("mirmir-gguf-import-{}-{unique}", std::process::id()));
-    let import = root.join("import");
-    fs::create_dir_all(&import)?;
-    fs::write(import.join("config.json"), b"{\"model_type\": \"qwen3_moe\"}")?;
-    fs::write(import.join("m-Q4_K_M.gguf"), b"not a GGUF header")?;
-    let error = resolve_source(&import, None);
-    assert!(
-        error.as_ref().is_err_and(|error| error.to_string().contains("GGUF")),
-        "{error:?}"
-    );
-
-    let checkpoint = root.join("checkpoint");
-    fs::create_dir_all(&checkpoint)?;
-    for name in ["config.json", "model.safetensors", "extra.gguf"] {
-        fs::write(checkpoint.join(name), b"{}")?;
-    }
-    assert_eq!(
-        resolve_source(&checkpoint, None)?,
-        ResolvedSource::Directory(checkpoint.clone())
-    );
-    fs::remove_dir_all(root)?;
-    Ok(())
-}
