@@ -1,5 +1,13 @@
-use super::{Activity, CatalogModel, CatalogResults, Features, Model, Overview};
-use crate::{application, catalog};
+use super::{
+    Activity, CatalogModel, CatalogResults, CatalogVariant, Model, ModelVariants, Overview,
+};
+use crate::{
+    application, catalog,
+    protocol::{
+        catalog::{WireCatalogModel, WireCatalogVariant, WireModelVariants, WireSearchResults},
+        local::WireLocalModel,
+    },
+};
 
 impl From<application::TelemetrySnapshot> for Overview {
     fn from(snapshot: application::TelemetrySnapshot) -> Self {
@@ -48,75 +56,31 @@ impl From<application::TelemetrySnapshot> for Overview {
 
 impl From<application::LocalModelInfo> for Model {
     fn from(model: application::LocalModelInfo) -> Self {
-        Self {
-            id: model.id,
-            repo_id: model.repo_id,
-            revision: model.revision,
-            commit: model.commit,
-            path: model.path,
-            state: model.state.as_str().to_owned(),
-            selector: model.selector,
-            managed: model.managed,
-            image_input: model.image_input,
-            image_unavailable_reason: model.image_unavailable_reason,
-            loadable: model.loadable,
-            load_unavailable_reason: model.load_unavailable_reason,
-            class: model.model_class,
-            library: model.library,
-            ecosystem: model.ecosystem,
-            container: model.container,
-            encoding: model.encoding,
-            metal_compatibility: model.metal_compatibility,
-            cuda_compatibility: model.cuda_compatibility,
-            size_bytes: model.size_bytes,
-            features: features(model.tool_use, model.thinking, model.vision),
-        }
+        WireLocalModel::from(model).into_web()
     }
 }
 
 impl From<catalog::SearchResults> for CatalogResults {
     fn from(response: catalog::SearchResults) -> Self {
-        Self {
-            models: response.models.into_iter().map(Into::into).collect(),
-            total_memory_bytes: response.memory.total,
-            available_memory_bytes: response.memory.available,
-            memory_source: response.memory.source.to_owned(),
-            next_cursor: response.next_cursor,
-        }
+        WireSearchResults::from(response).into_web()
     }
 }
 
 impl From<catalog::CatalogModel> for CatalogModel {
     fn from(model: catalog::CatalogModel) -> Self {
-        Self {
-            id: model.id,
-            downloads: model.downloads,
-            likes: model.likes,
-            gated: model.gated,
-            model_class: model.model_class,
-            compatibility: model.compatibility.to_owned(),
-            memory_fit: model.memory_fit.to_owned(),
-            estimated_required_bytes: model.required_bytes,
-            budget_bytes: model.budget_bytes,
-            confidence: model.confidence.to_owned(),
-            reason: model.reason,
-            downloaded: model.downloaded,
-            local_source: model.local_source.to_owned(),
-            estimated_weight_bytes: model.weight_bytes,
-            library: model.library,
-            ecosystem: model.ecosystem,
-            container: model.container,
-            encoding: model.encoding,
-            metal_compatibility: model.metal_compatibility,
-            cuda_compatibility: model.cuda_compatibility,
-            preflight_bytes: model.preflight_bytes,
-            preflight_error: model.preflight_error,
-            features: features(
-                model.features.tool_use,
-                model.features.thinking,
-                model.features.vision,
-            ),
-        }
+        WireCatalogModel::from(model).into_web()
+    }
+}
+
+impl From<catalog::CatalogVariant> for CatalogVariant {
+    fn from(variant: catalog::CatalogVariant) -> Self {
+        WireCatalogVariant::from(variant).into_web()
+    }
+}
+
+impl From<catalog::ModelVariants> for ModelVariants {
+    fn from(listed: catalog::ModelVariants) -> Self {
+        WireModelVariants::from(listed).into_web()
     }
 }
 
@@ -136,8 +100,4 @@ impl From<application::ActivityEvent> for Activity {
             total: progress.and_then(application::ActivityProgress::total),
         }
     }
-}
-
-const fn features(tool_use: bool, thinking: bool, vision: bool) -> Features {
-    Features { tool_use, thinking, vision }
 }

@@ -10,6 +10,14 @@ pub enum Error {
     ModelAlreadyLoading(String),
     #[error("model `{0}` must be unloaded before removal")]
     ModelLoaded(String),
+    #[error("model `{0}` is being removed")]
+    ModelBeingRemoved(String),
+    /// Another pull or removal of the model or its repository is under way.
+    #[error("{0}")]
+    ModelTransferring(crate::catalog::TransferConflict),
+    /// A removal would delete the files of a model configured of its own.
+    #[error("{0}")]
+    CacheHeld(crate::config::HeldCache),
     #[error("model request is invalid: {0}")]
     InvalidModel(String),
     #[error("generation request is invalid: {0}")]
@@ -53,9 +61,12 @@ impl Error {
             | Self::InvalidRequest(_)
             | Self::InvalidContext(_)
             | Self::Configuration(_) => ErrorClass::InvalidArgument,
-            Self::ModelInUse(_) | Self::ModelAlreadyLoading(_) | Self::ModelLoaded(_) => {
-                ErrorClass::Conflict
-            },
+            Self::ModelInUse(_)
+            | Self::ModelAlreadyLoading(_)
+            | Self::ModelLoaded(_)
+            | Self::ModelBeingRemoved(_)
+            | Self::ModelTransferring(_)
+            | Self::CacheHeld(_) => ErrorClass::Conflict,
             Self::MemoryPressure(_) => ErrorClass::ResourceExhausted,
             Self::InvalidModelOutput(_) => ErrorClass::InvalidModelOutput,
             Self::Cancelled => ErrorClass::Cancelled,
@@ -77,6 +88,8 @@ impl From<crate::error::Error> for Error {
             | crate::error::Error::TomlDecode(_)
             | crate::error::Error::TomlEncode(_)) => Self::Configuration(error.to_string()),
             crate::error::Error::ModelNotFound(model) => Self::InvalidModel(model),
+            crate::error::Error::ModelTransferring(conflict) => Self::ModelTransferring(conflict),
+            crate::error::Error::CacheHeld(held) => Self::CacheHeld(held),
             crate::error::Error::Io(error) => Self::Persistence(error.to_string()),
             error @ (crate::error::Error::Http(_)
             | crate::error::Error::Hub(_)
@@ -103,13 +116,16 @@ impl From<libmir::Error> for Error {
     fn from(error: libmir::Error) -> Self {
         match error {
             libmir::Error::Cancelled => Self::Cancelled,
-            libmir::Error::InvalidToolCall(message)
-            | libmir::Error::InvalidResponseFormat(message) => Self::InvalidModelOutput(message),
+            libmir::Error::InvalidToolCall(error) => Self::InvalidModelOutput(error.to_string()),
+            libmir::Error::InvalidResponseFormat(error) => {
+                Self::InvalidModelOutput(error.to_string())
+            },
             error @ (libmir::Error::MemoryAdmission { .. }
             | libmir::Error::VisionResourceLimit { .. }) => Self::MemoryPressure(error.to_string()),
             error @ (libmir::Error::EmptyPrompt
             | libmir::Error::Runtime(libmir::RuntimeError::KvCapacity { .. })
             | libmir::Error::TaskMismatch { .. }
+            | libmir::Error::Admission(_)
             | libmir::Error::Model(_)
             | libmir::Error::Context { .. }) => Self::InvalidRequest(error.to_string()),
             error => Self::Inference(error.to_string()),
