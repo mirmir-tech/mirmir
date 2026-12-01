@@ -3,46 +3,30 @@ use tokio_stream::wrappers::ReceiverStream;
 use tonic::Status;
 
 use super::RuntimeService;
-use crate::{application::TransferProgress, catalog::SearchResults, rpc::proto};
+use crate::{
+    application::TransferProgress,
+    catalog::SearchResults,
+    protocol::catalog::{WireModelVariants, WireSearchResults},
+    rpc::proto,
+};
 
 pub fn response(results: SearchResults) -> proto::SearchModelsResponse {
-    proto::SearchModelsResponse {
-        models: results.models.into_iter().map(model).collect(),
-        total_memory_bytes: results.memory.total,
-        available_memory_bytes: results.memory.available,
-        memory_source: results.memory.source.to_owned(),
-        next_cursor: results.next_cursor,
-    }
+    WireSearchResults::from(results).into_proto()
 }
 
-fn model(model: crate::catalog::CatalogModel) -> proto::CatalogModel {
-    proto::CatalogModel {
-        id: model.id,
-        downloads: model.downloads,
-        likes: model.likes,
-        gated: model.gated,
-        model_class: model.model_class,
-        compatibility: model.compatibility.to_owned(),
-        memory_fit: model.memory_fit.to_owned(),
-        estimated_weight_bytes: model.weight_bytes,
-        estimated_required_bytes: model.required_bytes,
-        budget_bytes: model.budget_bytes,
-        confidence: model.confidence.to_owned(),
-        reason: model.reason,
-        downloaded: model.downloaded,
-        local_source: model.local_source.to_owned(),
-        library: model.library,
-        ecosystem: model.ecosystem,
-        container: model.container,
-        encoding: model.encoding,
-        metal_compatibility: model.metal_compatibility,
-        cuda_compatibility: model.cuda_compatibility,
-        preflight_bytes: model.preflight_bytes,
-        preflight_error: model.preflight_error,
-        tool_use: model.features.tool_use,
-        thinking: model.features.thinking,
-        vision: model.features.vision,
+pub async fn variants(
+    service: &RuntimeService,
+    request: proto::ListModelVariantsRequest,
+) -> Result<proto::ListModelVariantsResponse, Status> {
+    if request.repo_id.trim().is_empty() {
+        return Err(Status::invalid_argument("repository id cannot be empty"));
     }
+    let listed = service
+        .application
+        .catalog_variants(request.repo_id.trim())
+        .await
+        .map_err(super::status::application)?;
+    Ok(WireModelVariants::from(listed).into_proto())
 }
 
 pub async fn search(

@@ -37,7 +37,8 @@ fn applies_remote_contract_statuses_and_diagnostics() -> crate::error::Result<()
         tensors: vec![TensorInfo {
             name: "model.layers.0.self_attn.q_proj.weight".into(),
             file: PathBuf::from("model.safetensors"),
-            dtype: "BF16".into(),
+            container: libmir::WeightContainer::SafeTensors,
+            dtype: libmir::DenseDType::Bf16.into(),
             shape: vec![32, 32],
             data_start: 128,
             data_offsets: [0, 2048],
@@ -62,18 +63,20 @@ fn applies_remote_contract_statuses_and_diagnostics() -> crate::error::Result<()
         files: vec!["model.safetensors".into()],
         revision: "abc123".into(),
     };
-    let mut model = CatalogModel {
-        compatibility: "unknown",
-        ..CatalogModel::default()
-    };
+    let mut model = CatalogModel::default();
 
     apply(&mut model, &preflight);
 
-    assert_eq!(model.compatibility, "supported");
-    assert_eq!(model.metal_compatibility, "supported");
-    assert_eq!(model.cuda_compatibility, "supported");
-    assert_eq!(model.encoding, "Dense BF16");
+    assert_eq!(model.compatibility, AdmissionStatus::Supported);
+    assert_eq!(model.metal_compatibility, AdmissionStatus::Supported);
+    assert_eq!(model.cuda_compatibility, AdmissionStatus::Supported);
+    assert_eq!(
+        model.encoding,
+        ModelEncoding::Checkpoint(libmir::CheckpointEncoding {
+            weights: vec![libmir::WeightEncoding::Dense { dtype: libmir::DenseDType::Bf16 }],
+        })
+    );
     assert_eq!(model.preflight_bytes, Some(512));
-    assert_eq!(model.confidence, "high");
+    assert_eq!(model.confidence, Confidence::High);
     Ok(())
 }

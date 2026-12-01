@@ -6,21 +6,95 @@ pub struct CatalogResults {
     pub next_cursor: Option<String>,
 }
 
-#[derive(Clone, Default, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct CatalogModel {
     pub id: String,
-    pub memory_fit: String,
+    #[serde(default)]
+    pub compatibility: super::Compatibility,
+    #[serde(default)]
+    pub memory_fit: CatalogFit,
     pub reason: String,
-    pub downloaded: bool,
     pub estimated_weight_bytes: Option<u64>,
     pub ecosystem: String,
     pub container: String,
-    pub encoding: String,
-    pub metal_compatibility: String,
-    pub cuda_compatibility: String,
+    pub encoding: Option<String>,
+    #[serde(default)]
+    pub metal_compatibility: super::Compatibility,
+    #[serde(default)]
+    pub cuda_compatibility: super::Compatibility,
     pub tool_use: bool,
     pub thinking: bool,
     pub vision: bool,
+    /// A GGUF repository's quantizations, fewest bits first.
+    #[serde(default)]
+    pub variants: Vec<CatalogVariant>,
+    pub default_variant: Option<String>,
+}
+
+/// One quantization of a GGUF repository; it downloads as `id:name`.
+/// Whether it, or a repository, is downloaded the server's live model list
+/// tells, as a pull or removal changes it, not the search.
+#[derive(Clone, Default, PartialEq, Eq, Deserialize)]
+pub struct CatalogVariant {
+    pub name: String,
+    #[serde(default)]
+    pub size_kind: SizeKind,
+    pub weight_bytes: Option<u64>,
+    #[serde(default)]
+    pub memory_fit: CatalogFit,
+}
+
+/// Precision of a catalog variant's reported weight size.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SizeKind {
+    Exact,
+    Estimated,
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
+/// Estimated memory fit of a catalog model or variant.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CatalogFit {
+    Fits,
+    Tight,
+    #[serde(rename = "does_not_fit", alias = "does-not-fit")]
+    DoesNotFit,
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
+impl CatalogFit {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Fits => "fits",
+            Self::Tight => "tight",
+            Self::DoesNotFit => "does_not_fit",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Fits => "fits",
+            Self::Tight => "tight",
+            Self::DoesNotFit => "does not fit",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// A repository's variants with the sizes of their listed files.
+#[derive(Clone, Default, Deserialize)]
+pub struct ModelVariants {
+    pub variants: Vec<CatalogVariant>,
+    pub default_variant: Option<String>,
 }
 
 #[derive(Clone, Default, Deserialize)]

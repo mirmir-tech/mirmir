@@ -1,8 +1,13 @@
 use futures_util::StreamExt;
+use libmir::AdmissionStatus;
 use tokio::sync::mpsc;
 
 use super::App;
-use crate::rpc::{Client, proto};
+use crate::{
+    application::TransferPhase,
+    catalog::{LocalSource, MemoryFit},
+    rpc::{Client, proto},
+};
 
 impl App {
     pub(super) fn start_pull(&mut self, client: &Client) {
@@ -13,27 +18,29 @@ impl App {
         let Some(model) = self.selected_catalog_model() else {
             return;
         };
-        if model.downloaded {
+        if self.catalog_downloaded(model) {
             self.action_message = Some("model is already downloaded".to_owned());
             return;
         }
-        if model.local_source == "hf_cache" {
+        if model.local_source == LocalSource::HfCache {
             self.action_message =
                 Some("model is already available in the external HF cache".to_owned());
             return;
         }
-        if model.compatibility == "unsupported" {
+        if model.compatibility == Some(AdmissionStatus::Unsupported) {
             self.action_message =
                 Some("this remote weight format cannot be inspected by libmir".to_owned());
             return;
         }
-        if model.memory_fit == "does_not_fit" {
+        if self.catalog_fit(model) == MemoryFit::DoesNotFit {
             self.action_message =
                 Some("estimated model memory exceeds the current device budget".to_owned());
             return;
         }
-        let repo_id = model.id.clone();
-        self.start_pull_repo(client, repo_id);
+        match self.pull_target(model) {
+            Ok(repo_id) => self.start_pull_repo(client, repo_id),
+            Err(error) => self.action_message = Some(error.to_string()),
+        }
     }
 
     pub(super) fn resume_selected_pull(&mut self, client: &Client) {
@@ -54,7 +61,7 @@ impl App {
             }
         }));
         self.transfer_repo = Some(repo_id);
-        self.transfer_phase = Some("queued".to_owned());
+        self.transfer_phase = Some(TransferPhase::Queued);
         self.transfer_downloaded_bytes = 0;
         self.transfer_total_bytes = None;
         self.action_message = None;
@@ -94,18 +101,16 @@ impl App {
     }
 
     fn apply_transfer(&mut self, event: proto::ModelTransferEvent) {
+        let phase = TransferPhase::from_protocol(&event.phase);
         self.transfer_repo = Some(event.repo_id.clone());
-        self.transfer_phase = Some(event.phase.clone());
+        self.transfer_phase = phase;
         if event.downloaded_bytes > 0 {
             self.transfer_downloaded_bytes = event.downloaded_bytes;
         }
         self.transfer_total_bytes = event.total_bytes.or(self.transfer_total_bytes);
         self.action_message = Some(event.message);
-        if event.phase == "available"
-            && let Some(model) = self.catalog.iter_mut().find(|model| model.id == event.repo_id)
-        {
-            model.downloaded = true;
-            "mirmir".clone_into(&mut model.local_source);
+        if phase == Some(TransferPhase::Available) {
+            self.mark_downloaded(&event.repo_id, true);
         }
     }
 }

@@ -22,7 +22,11 @@ impl NativeRuntime {
         context: Option<ContextChoice>,
     ) -> Result<ModelInspection> {
         let resolved = self.store.resolve_model(selector)?;
-        let descriptor = ModelDescriptor::inspect(&resolved.path, overrides(resolved.generation))?;
+        let source = resolved.source()?;
+        let descriptor = ModelDescriptor::inspect_source(
+            source.as_model_source(),
+            overrides(resolved.generation),
+        )?;
         // A loaded copy is replaced by a reload, so its memory counts as free.
         let resident = self.peek_resident_model(&resolved.key)?;
         let limits = self.context_limits(&descriptor);
@@ -87,14 +91,16 @@ impl NativeRuntime {
         // A first configuration gives a model loaded by its path a new id.
         // Under the memory gate a load in progress publishes its copy first
         // and is moved below, and a waiting load resolves the new id after.
-        let _memory = if self.store.resolve_model(selector)?.key == config_id {
+        let _memory = if self.store.selected_model(selector)?.key == config_id {
             None
         } else {
             Some(self.lifecycle.memory_gate()?)
         };
         let resolved = self.store.resolve_model(selector)?;
+        let source = resolved.source()?;
         let generation = defaults.generation.unwrap_or(resolved.generation);
-        let descriptor = ModelDescriptor::inspect(&resolved.path, overrides(generation))?;
+        let descriptor =
+            ModelDescriptor::inspect_source(source.as_model_source(), overrides(generation))?;
         let runtime = defaults
             .context
             .map(|choice| -> Result<ModelRuntimeConfig> {
@@ -122,7 +128,7 @@ impl NativeRuntime {
         if !config_id.is_empty() {
             return Ok((config_id.to_owned(), hub));
         }
-        let resolved = self.store.resolve_model(selector)?;
+        let resolved = self.store.selected_model(selector)?;
         if !std::path::Path::new(&resolved.key).is_absolute() {
             return Ok((resolved.key, hub));
         }
@@ -134,11 +140,8 @@ impl NativeRuntime {
             return Ok((folder_key(&resolved.path), hub));
         };
         let id = model_key(&model.repo_id)?;
-        let hub = hub.or(Some(HubModelConfig {
-            repo_id: model.repo_id,
-            revision: model.revision,
-            commit: model.commit,
-        }));
+        let hub =
+            hub.or_else(|| Some(HubModelConfig::new(model.repo_id, model.revision, model.commit)));
         Ok((id, hub))
     }
 

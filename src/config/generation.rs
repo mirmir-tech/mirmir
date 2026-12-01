@@ -41,12 +41,7 @@ impl Store {
                 Err(error) => return Err(error),
             }
         } else {
-            let key = if selector.contains('/') {
-                model_key(selector)?
-            } else {
-                selector.to_owned()
-            };
-            self.load_model_config(&key)?
+            self.load_model_config(&super::models::selector_key(selector)?)?
         };
         if let Some(generation) = change.generation {
             model.generation = generation;
@@ -58,7 +53,7 @@ impl Store {
             model.hub = hub;
         }
         self.paths.ensure_config_dirs()?;
-        write_toml(&self.model_config_path(&model.id), &model, false)?;
+        write_toml(&self.model_config_path(&model.id)?, &model, false)?;
         Ok(model.id)
     }
 }
@@ -113,11 +108,8 @@ mod tests {
             top_k: Some(40),
             repetition_penalty: Some(1.1),
         };
-        let hub = HubModelConfig {
-            repo_id: "Qwen/Test".to_owned(),
-            revision: "main".to_owned(),
-            commit: "abc123".to_owned(),
-        };
+        let hub =
+            HubModelConfig::new("Qwen/Test".to_owned(), "main".to_owned(), "abc123".to_owned());
 
         let key = store.save_model_config(
             &model_path.display().to_string(),
