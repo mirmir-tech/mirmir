@@ -138,7 +138,8 @@ three can be omitted when the model defaults match). Other combinations return
 HTTP 400 instead of silently ignoring the constraint.
 
 Reasoning can be disabled or enabled for Qwen-style prompts with an atomic
-`</think>` marker. Enabled reasoning stays unconstrained until that marker;
+`</think>` marker, and for Gemma 4, which may open its own `<|channel>thought`
+block. Enabled reasoning stays unconstrained until the closing marker;
 then the named tool envelope and arguments are schema-constrained. The existing
 request-scoped reasoning-cycle exit policy requires three consecutive repeated
 token cycles. Repeating a source quotation elsewhere in reasoning does not force
@@ -160,9 +161,12 @@ Neither an explicit nor a derived allowance increases the total completion limit
 This reservation helps avoid reasoning exhausting the entire response, but a large
 tool result can still exceed its remaining budget and return HTTP 422.
 
-The supported envelope is Qwen-style XML tool arguments. Values are JSON,
-including quoted strings; nested JSON schemas control types, required fields,
-enums and array cardinality. Parameter order is canonical. Root schemas must
+The supported envelopes are Qwen-style XML tool arguments and Gemma 4's
+`<|tool_call>call:name{…}<tool_call|>`. XML values are JSON, including quoted
+strings. Gemma 4 keys are bare and sorted as its template renders them; strings
+sit between `<|"|>` tokens, while numbers, booleans, `null` and strings with a
+`pattern` or `format` are JSON. Nested JSON schemas control types, required
+fields, enums and array cardinality. Parameter order is canonical. Root schemas must
 be objects with declared properties; unsupported root keywords or compiler
 warnings return HTTP 400. Schemas are limited to 64 top-level properties and
 512 KB. This does not verify that extracted facts are supported by a source.
