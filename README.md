@@ -298,9 +298,9 @@ mirmir config set runtime.output_head 8bit
 The setting applies when a model loads. Restore the checkpoint's own head with
 `mirmir config set runtime.output_head auto`. The explicit default value is
 `checkpoint`. The 8-bit head changes logits slightly against the published
-release, so it stays opt-in. On GB10 it raised Qwen3.6-35B-A3B-FP8 decode
-from 56 to 63.5 tok/s. CUDA keeps the 16-bit head too, for prompts of more
-than eight rows.
+release, so it stays opt-in. It raised Qwen3.6-35B-A3B-FP8 decode from 56 to
+63.5 tok/s on GB10 and from 55 to 66 tok/s on an M5 Pro. CUDA keeps the 16-bit
+head too, for prompts of more than eight rows; Metal drops it.
 
 ## Short prompts joining CUDA prefill
 
