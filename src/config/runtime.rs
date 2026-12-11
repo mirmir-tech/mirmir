@@ -49,6 +49,9 @@ impl RuntimeSettings {
         if let Some(value) = self.metal_decode_reservation {
             config.metal.cache.decode_reservation = value;
         }
+        if let Some(value) = self.output_head {
+            config.output_head = value;
+        }
         config.memory.reserve_percent = self.memory_reserve_percent;
         config.memory.reserve_bytes = self.memory_reserve_bytes;
         if let Some(value) = self.vision_max_pixels {

@@ -102,6 +102,9 @@ fn patch(document: &mut DocumentMut, key: &str, input: &str) -> Result<()> {
         "runtime.cached_prefill_policy" => {
             optional_runtime_string(document, "cached_prefill_policy", input);
         },
+        "runtime.output_head" => {
+            optional_runtime_string(document, "output_head", input);
+        },
         #[cfg(target_os = "macos")]
         "runtime.metal_decode_reservation" => {
             optional_runtime_string(document, "metal_decode_reservation", input);

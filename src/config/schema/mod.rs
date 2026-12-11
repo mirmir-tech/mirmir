@@ -43,6 +43,8 @@ pub struct RuntimeSettings {
     pub vision_max_pixels: Option<usize>,
     pub vision_attention_budget_bytes: Option<u64>,
     pub vision_memory_percent: Option<u8>,
+    /// Opt-in 8-bit output projection for checkpoints that ship a 16-bit one.
+    pub output_head: Option<libmir::OutputHeadPrecision>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

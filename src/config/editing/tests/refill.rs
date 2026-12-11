@@ -103,6 +103,27 @@ fn prefill_refill_policy_is_opt_in_typed_and_validated_before_write() -> Result<
 }
 
 #[test]
+fn output_head_is_opt_in_typed_and_validated_before_write() -> Result<()> {
+    use libmir::OutputHeadPrecision::{Checkpoint, EightBit};
+    let store = store();
+    store.initialize()?;
+    let libmir = |store: &Store| -> Result<libmir::OutputHeadPrecision> {
+        Ok(store.load()?.runtime.to_libmir(std::path::Path::new("/tmp")).output_head)
+    };
+    assert_eq!(libmir(&store)?, Checkpoint);
+    store.set_config_value("runtime.output_head", "8bit")?;
+    assert_eq!(store.load()?.runtime.output_head, Some(EightBit));
+    assert_eq!(libmir(&store)?, EightBit);
+    let before = fs::read_to_string(&store.paths.config_file)?;
+    assert!(store.set_config_value("runtime.output_head", "4bit").is_err());
+    assert_eq!(fs::read_to_string(&store.paths.config_file)?, before);
+    store.set_config_value("runtime.output_head", "auto")?;
+    assert_eq!(store.load()?.runtime.output_head, None);
+    assert_eq!(libmir(&store)?, Checkpoint);
+    Ok(())
+}
+
+#[test]
 fn interactive_refill_rejects_cohort_policy_and_resets_inline_toml() -> Result<()> {
     let store = store();
     store.initialize()?;

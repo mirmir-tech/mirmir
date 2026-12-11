@@ -285,6 +285,23 @@ bounded Qwen diagnostic, refill first-token latency fell from about 1 s to
 for default promotion. Admission requires a free slot, a cached queue head,
 and at most one KV block of estimated work; actual replay is bounded per step.
 
+## 8-bit output head
+
+Checkpoints that ship a 16-bit output projection (`lm_head`) read it whole on
+every decode step; for large vocabularies it is one of the biggest matrices of
+the model. To run it in 8 bits instead, set:
+
+```sh
+mirmir config set runtime.output_head 8bit
+```
+
+The setting applies when a model loads. Restore the checkpoint's own head with
+`mirmir config set runtime.output_head auto`. The explicit default value is
+`checkpoint`. The 8-bit head changes logits slightly against the published
+release, so it stays opt-in. It raised Qwen3.6-35B-A3B-FP8 decode from 56 to
+63.5 tok/s on GB10 and from 55 to 66 tok/s on an M5 Pro. CUDA keeps the 16-bit
+head too, for prompts of more than eight rows; Metal drops it.
+
 ## Short prompts joining CUDA prefill
 
 Dense mixed-attention CUDA models process admitted prompts in completion order.
